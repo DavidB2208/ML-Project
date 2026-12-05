@@ -1,39 +1,59 @@
-# Fetal Health Classification
+# Fetal health classification · Weeks 2 and 3
 
-ESILV A4 Machine Learning project by Mohammed-Amine Benhammou and David Bellolo. We use measurements from cardiotocograms (CTGs) to predict the category assigned by experts to each recording segment: **Normal**, **Suspect** or **Pathological**.
+Mohammed-Amine Benhammou and David Bellolo · ESILV A4 Machine Learning
 
-**Current milestone: Week 2 — Data Preparation and Baseline.** The main experiment compares a classifier that always predicts *Normal* with a logistic regression that gives more weight to rare classes. The notebook also includes an initial comparison with tree-based models and an AutoML search.
+We predict the expert label of each cardiotocogram (CTG) segment. Week 3 asks whether a nonlinear model improves on the Week 2 logistic baseline, and how the types of error change.
 
-## Repository guide
+**Start with the [Week 3 report](Fetal_Health_Week_3_Report.pdf)** for a four-page summary. The [cumulative notebook](Fetal_Health_Weeks_2_3.ipynb) includes the code, figures and saved outputs. You can read the results without running it.
 
-| File | What you will find |
-| --- | --- |
-| [Week 1 project specification](ML_project_week_1.pdf) | The research question, dataset choice, planned baseline and evaluation strategy. |
-| [Week 2 report](Fetal_Health_Week_2_Report.docx%20%284%29.pdf) | The preprocessing decisions, baseline results, model comparison and limits of the study. |
-| [Week 2 notebook](fetal_health_week2.ipynb) | The Python implementation and saved outputs. Section 2 prepares the data, sections 3–4 evaluate the baseline, and sections 5–6 cover the benchmark, AutoML and the temporal check. |
-| [CTG.xls](CTG.xls) | The original workbook. The notebook reads the `Raw Data` sheet, which includes the exam identifier (`FileName`), recording date and expert label (`NSP`). |
+## How the notebook is organised
 
-Dataset source: [UCI Machine Learning Repository — Cardiotocography](https://archive.ics.uci.edu/dataset/193/cardiotocography).
+| Part | Contents | Runs with “Run all”? |
+|---|---|---|
+| A · Week 2 | Clean the workbook once, split by exam and explore development data. Reproduce the dummy classifiers, learning curves, weighted logistic baseline and calibration. | Yes |
+| B · Week 3 | Reuse the development data. Compare five model families and class weights, select predictors, tune boosting and analyse errors. Check that both parts give identical logistic predictions for each segment. | Yes |
+| C · Week 2 archive | Original code and saved text results for the logistic search, SMOTE, benchmark, AutoML, threshold selection, holdout and temporal checks. | No. These are Markdown cells. |
 
-## How the evaluation works
+In Part A, exploratory plots use development exams only. The log-transform list and logistic settings are fixed at their Week 2 values. The coefficient table compares Pathological with Normal. Part B fits new scaling and feature selection steps within training folds. The archived AutoML threshold of 0.17 is never applied to Week 3 predictions.
 
-The notebook removes 14 duplicate rows from 2,126 segments, leaving **2,112 segments from 352 exams**. It uses 20 numerical predictors and excludes the expert-assigned morphology labels, which could reveal the target.
+## Main Week 3 findings
 
-Each exam can contain several segments. Splitting by `FileName` keeps all segments of an exam together. The development set contains **1,690 segments from 280 exams**, with five-fold grouped cross-validation. The held-out test set contains **422 segments from 72 other exams**. Scores are calculated per segment. Macro-F1 gives each class equal weight, while pathological recall measures the fraction of expert-labelled pathological segments detected.
+| Development result | Weighted logistic | Unweighted tree | Tuned boosting |
+|---|---:|---:|---:|
+| Mean macro-F1 across five folds | 0.747 | 0.824 | 0.862 |
+| Pathological segments detected out of 140 | 108 | 122 | 120 |
+| False Pathological alerts | 70 | 21 | 14 |
+| Pathological segments predicted Normal | 5 | 11 | 13 |
+| Exams with at least one Pathological segment detected out of 42 | 28 | 34 | 38 |
 
-| Model | Evaluation | Macro-F1 | Pathological recall |
-| --- | --- | ---: | ---: |
-| Always Normal | Development, five-fold CV | 0.292 | 0.000 |
-| Weighted logistic regression | Development, five-fold CV | 0.747 | 0.771 |
-| Weighted logistic regression | Held-out test | 0.763 | 0.676 (23/34) |
-| AutoML LightGBM with threshold 0.17 | Held-out test | 0.898 | 0.853 (29/34) |
+Mean macro-F1 is the primary criterion. Fixed weighted boosting already scores 0.860. Most of the improvement comes from changing the model family. Tuned boosting misses fewer Pathological segments than logistic regression but labels more of them Normal. The uncertainty interval for the recall gain includes zero.
 
-The saved notebook run selected the 0.17 threshold on development predictions. Only eight test exams contain pathological segments. In a separate check, LightGBM trained on 1995–96 exams and evaluated on 1997–98 exams achieved a macro-F1 of **0.478** using its highest-probability class. Performance therefore depends on which exams are used for evaluation.
+## Evaluation and limits
 
-## Run the notebook
+All Week 3 predictions use 1,690 development segments from 280 exams. The five outer folds keep exams together. Three inner folds compare 24 combinations of feature count, leaf limit and weighting inside each outer training set. The score of 0.862 evaluates this search procedure. The final search on all development exams selects 20 inputs, balanced weights and at most 15 leaves per tree. The final fit has no independent score.
 
-1. Download the [notebook](fetal_health_week2.ipynb) and [workbook](CTG.xls). In Jupyter, put them in the same working directory. In Google Colab, open the notebook and upload `CTG.xls` to the session's working directory.
-2. Run the first installation cell. The notebook requires scikit-learn 1.8 or later. In a fresh Jupyter environment, also install `pandas`, `matplotlib` and `xlrd` to read the workbook and draw the figures.
-3. Restart the kernel or Colab session after installation, then run the notebook cells in order. Stop after section 4 to run just the Week 2 baseline.
+Week 2 used the development data to choose the log transforms and baseline settings. It also evaluated the 422 segments from 72 reserved exams. Week 3 does not score those exams again. Exam IDs cannot establish patient independence. The targets are expert labels, and the data do not measure neonatal outcomes.
 
-Section 6 runs a 240-second FLAML search when `automl_result.json` is absent. It saves that file in the working directory and reuses it on later runs. A fresh search can select a different model on another machine. The table above describes the outputs saved in the committed notebook.
+## Reproduce the results
+
+Use Python 3.12. The 21 executable cells require the original [CTG.xls](CTG.xls). The notebook checks its file hash. Keep the workbook unchanged.
+
+- **Google Colab** — Extract the ZIP, open the notebook and run the first cell. If it reports a package mismatch, copy the printed `%pip` command into a new cell, run it and restart the runtime. Run all cells and upload `CTG.xls` when prompted.
+- **Jupyter** — Keep the workbook beside the notebook. Install the [pinned packages](requirements-week3.txt) in the kernel environment using `python -m pip install -r requirements-week3.txt`. Restart the kernel and run all cells.
+
+Rerunning replaces the ten files in [week3_results](week3_results/). No cached AutoML result, Week 2 notebook or Google Drive connection is required.
+
+## Find the evidence
+
+| Report | Notebook part B | Files in week3_results |
+|---|---|---|
+| Page 1 · Model comparison | Sections 3–5 | [comparison.csv](week3_results/comparison.csv), [folds.csv](week3_results/folds.csv) |
+| Page 2 · Weighting, features and tuning | Sections 3–5 and 10 | [search.csv](week3_results/search.csv), [choices.csv](week3_results/choices.csv) |
+| Page 3 · Segment and exam errors | Sections 7 and 9 | [predictions.csv](week3_results/predictions.csv), [errors.csv](week3_results/errors.csv), [exam_summary.csv](week3_results/exam_summary.csv) |
+| Page 4 · Consistency, uncertainty and next steps | Sections 5a, 6 and 8 | [paired_folds.csv](week3_results/paired_folds.csv), [intervals.csv](week3_results/intervals.csv), [candidate.json](week3_results/candidate.json) |
+
+In the prediction table, 0 means Normal, 1 Suspect and 2 Pathological. `xls_row` identifies the source row and `exam` is a group index. The JSON records settings and predictors, without model weights.
+
+## Source and earlier milestones
+
+[UCI Cardiotocography](https://archive.ics.uci.edu/dataset/193/cardiotocography) · [Week 1 specification](https://github.com/DavidB2208/ML-Project/blob/main/ML_project_week_1.pdf) · [Original Week 2 notebook](https://github.com/DavidB2208/ML-Project/blob/main/fetal_health_week2.ipynb) · [Week 2 report](https://github.com/DavidB2208/ML-Project/blob/main/Fetal_Health_Week_2_Report.docx%20%284%29.pdf)
